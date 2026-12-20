@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173b57">
+<title>Mobile Manager | Just Another Repair</title>
+<style>
+:root{--navy:#173b57;--blue:#2c668d;--pale:#edf5fa;--ink:#20313e;--muted:#657785;--line:#dce5eb;--white:#fff;--red:#a33a36;--green:#24734c}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+header{background:var(--navy);color:white;padding:18px 18px 15px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #102c401c}
+.brand{font-size:19px;font-weight:750;letter-spacing:.2px}.subbrand{font-size:12px;opacity:.8;margin-top:3px}
+.headerline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#userline{font-size:12px;opacity:.85;margin-top:9px}
+main{max-width:900px;margin:0 auto;padding:16px 14px 90px}
+nav{display:flex;gap:7px;overflow:auto;padding:12px 14px;background:white;border-bottom:1px solid var(--line);position:sticky;top:68px;z-index:4}
+nav button{border:1px solid var(--line);background:white;color:var(--navy);border-radius:22px;padding:9px 14px;white-space:nowrap;font-weight:650}
+nav button.active{background:var(--navy);color:white;border-color:var(--navy)}
+h1{font-size:23px;margin:7px 0 15px}h2{font-size:17px;margin:0 0 12px}
+.muted{color:var(--muted)}.small{font-size:12px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px;box-shadow:0 2px 6px #19384a08}
+.stat{font-size:28px;font-weight:750;color:var(--navy);margin-top:5px}
+.btn{border:0;border-radius:9px;padding:11px 14px;background:var(--navy);color:white;font-weight:650}
+.btn.secondary{background:var(--pale);color:var(--navy)}.btn.danger{background:#f9e9e8;color:var(--red)}.btn.good{background:#e5f4eb;color:var(--green)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{width:100%;border:1px solid #cbd7df;border-radius:9px;padding:11px;background:white;color:var(--ink);margin:5px 0 12px}
+label{font-size:13px;font-weight:650;color:#405462;display:block}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.itemtitle{font-weight:700;color:var(--navy);font-size:16px}.meta{font-size:13px;color:var(--muted);line-height:1.55;margin-top:5px}
+.pill{display:inline-block;border-radius:20px;padding:4px 9px;background:var(--pale);color:var(--navy);font-size:11px;font-weight:700;text-transform:capitalize}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+#notice{position:fixed;bottom:15px;left:12px;right:12px;max-width:600px;margin:auto;background:#20313e;color:white;padding:12px 15px;border-radius:10px;display:none;z-index:20;box-shadow:0 5px 20px #0003}
+#login{max-width:430px;margin:8vh auto;padding:22px}
+#login .card{padding:22px}
+.hidden{display:none!important}
+.modalback{position:fixed;inset:0;background:#0d2234a6;display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:12px}
+.modal{background:#fff;border-radius:18px 18px 12px 12px;width:100%;max-width:650px;max-height:90vh;overflow:auto;padding:20px}
+.modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.close{border:0;background:#edf2f5;border-radius:50%;width:34px;height:34px;font-size:20px}
+textarea{min-height:90px;resize:vertical}
+hr{border:0;border-top:1px solid var(--line);margin:13px 0}
+@media(min-width:650px){.modalback{align-items:center}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:520px){.formgrid{grid-template-columns:1fr}.headerline .btn{padding:8px 10px}.grid{gap:8px}.card{padding:13px}}
+@media print{header,nav,.no-print,#notice{display:none!important}body{background:white}main{padding:0;max-width:none}.card{box-shadow:none;break-inside:avoid;border:1px solid #bbb}#printArea{display:block!important}}
+</style>
+</head>
+<body>
+<header id="topbar" class="hidden">
+ <div class="headerline"><div><div class="brand">JUST ANOTHER REPAIR</div><div class="subbrand">MOBILE MANAGER</div></div><button class="btn secondary" id="logoutBtn">Sign out</button></div>
+ <div id="userline"></div>
+</header>
+<nav id="tabs" class="hidden">
+ <button data-tab="dashboard" class="active">Dashboard</button><button data-tab="jobs">Jobs diary</button><button data-tab="employees">Employees</button><button data-tab="sheets">Job sheets</button><button data-tab="documents">Documents</button>
+</nav>
+<section id="login">
+ <div class="card">
+  <div class="brand" style="color:var(--navy)">JUST ANOTHER REPAIR</div><div class="subbrand" style="color:var(--muted)">MOBILE MANAGER</div>
+  <h1 style="margin-top:25px">Administrator sign in</h1>
+  <p class="muted">Sign in using the administrator account you have already created.</p>
+  <form id="loginForm"><label>Username or email</label><input id="loginUser" autocomplete="username" required><label>Password</label><input id="loginPass" type="password" autocomplete="current-password" required><button class="btn" style="width:100%">Sign in</button></form>
+  <p class="small muted">Your login is sent securely to your Mobile Manager API.</p>
+ </div>
+</section>
+<main id="app" class="hidden">
+ <section id="dashboard" class="view">
+  <h1>Dashboard</h1>
+  <div class="grid">
+   <div class="card"><div class="muted small">Total employees</div><div class="stat" id="statEmployees">—</div></div>
+   <div class="card"><div class="muted small">Jobs in diary</div><div class="stat" id="statJobs">—</div></div>
+   <div class="card"><div class="muted small">Job sheets submitted</div><div class="stat" id="statSheets">—</div></div>
+   <div class="card"><div class="muted small">Awaiting review</div><div class="stat" id="statPending">—</div></div>
+  </div>
+  <div class="card"><div class="row between"><h2>Upcoming jobs</h2><button class="btn secondary" data-go="jobs">View diary</button></div><div id="dashJobs"></div></div>
+  <div class="card"><h2>Needs your attention</h2><div id="dashPending" class="muted">Loading…</div></div>
+ </section>
+ <section id="jobs" class="view hidden">
+  <div class="row between"><h1>Jobs diary</h1><button class="btn" id="addJobBtn">+ Add job</button></div>
+  <p class="muted small">Only the administrator can create, allocate or change jobs. Employees see only jobs allocated to them.</p>
+  <div id="jobsList"></div>
+ </section>
+ <section id="employees" class="view hidden">
+  <div class="row between"><h1>Employees</h1><button class="btn" id="addEmployeeBtn">+ Add employee</button></div>
+  <div id="employeesList"></div>
+ </section>
+ <section id="sheets" class="view hidden">
+  <h1>Completed job sheets</h1><p class="muted small">Review submitted work. You can print or save an individual sheet as a PDF.</p><div id="sheetsList"></div>
+ </section>
+ <section id="documents" class="view hidden">
+  <h1>Company documents</h1><div class="card"><p>Documents already recorded in the system will appear here.</p><p class="muted small">Document upload and file storage are not yet enabled in the current API. This screen can list document records only.</p><div id="documentsList"></div></div>
+ </section>
+</main>
+<div id="modalRoot"></div><div id="notice" role="status"></div>
+<script>
+const API='https://mobile-manager-api-new.gordon-turner-88.workers.dev';
+let token=localStorage.getItem('mm_token')||'', currentUser=null, cache={jobs:[],employees:[],sheets:[],documents:[]};
+const $=id=>document.getElementById(id);
+function note(msg){const n=$('notice');n.textContent=msg;n.style.display='block';clearTimeout(note.timer);note.timer=setTimeout(()=>n.style.display='none',3500)}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function api(path,method='GET',body=null){
+ const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
+ const res=await fetch(API+path,{method,headers,body:body?JSON.stringify(body):undefined});
+ let data={};try{data=await res.json()}catch{}
+ if(!res.ok){if(res.status===401&&path!='/auth/login'){logout(false);throw Error('Your session has expired. Please sign in again.')}throw Error(data.error||'Request failed ('+res.status+').')}
+ return data;
+}
+function showApp(user){currentUser=user;$('login').classList.add('hidden');$('topbar').classList.remove('hidden');$('tabs').classList.remove('hidden');$('app').classList.remove('hidden');$('userline').textContent=(user.full_name||user.username)+' · Administrator';}
+function logout(show=true){token='';currentUser=null;localStorage.removeItem('mm_token');$('topbar').classList.add('hidden');$('tabs').classList.add('hidden');$('app').classList.add('hidden');$('login').classList.remove('hidden');if(show)note('You have signed out.')}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Signing in…';try{const d=await api('/auth/login','POST',{username:$('loginUser').value.trim(),password:$('loginPass').value});token=d.token;localStorage.setItem('mm_token',token);showApp(d.user);await refreshAll();}catch(err){note(err.message)}finally{b.disabled=false;b.textContent='Sign in'}});
+$('logoutBtn').onclick=async()=>{try{await api('/auth/logout','POST')}catch{}logout()};
+function go(tab){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));if(tab==='jobs')renderJobs();if(tab==='employees')renderEmployees();if(tab==='sheets')renderSheets();if(tab==='documents')renderDocuments()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+async function refreshAll(){try{const [j,e,s,d]=await Promise.all([api('/jobs'),api('/employees'),api('/job-sheets'),api('/company-documents')]);cache.jobs=j.jobs||[];cache.employees=e.employees||[];cache.sheets=s.job_sheets||[];cache.documents=d.company_documents||[];renderDashboard();renderJobs();renderEmployees();renderSheets();renderDocuments()}catch(err){note(err.message)}}
+function dateText(d){if(!d)return 'Date not set';const x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+function jobCard(j){return `<div class="card"><div class="row between"><div class="itemtitle">${esc(j.title)}</div><span class="pill">${esc(j.status||'allocated')}</span></div><div class="meta">${esc(j.company_name||'')} ${j.company_name&&j.site_location?'· ':''}${esc(j.site_location||'')}<br>${dateText(j.scheduled_date)}${j.scheduled_time?' · '+esc(j.scheduled_time):''}<br>Technician: ${esc(j.employee_name||'Not assigned')}</div><div class="actions"><button class="btn secondary" onclick="editJob('${esc(j.id)}')">Edit</button><button class="btn danger" onclick="deleteJob('${esc(j.id)}')">Delete</button></div></div>`}
+function renderDashboard(){$('statEmployees').textContent=cache.employees.filter(e=>e.active).length;$('statJobs').textContent=cache.jobs.length;$('statSheets').textContent=cache.sheets.length;$('statPending').textContent=cache.sheets.filter(s=>s.status==='submitted').length;const sorted=[...cache.jobs].sort((a,b)=>(a.scheduled_date||'').localeCompare(b.scheduled_date||''));$('dashJobs').innerHTML=sorted.slice(0,4).map(j=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${esc(j.title)}</b><div class="meta">${dateText(j.scheduled_date)} · ${esc(j.employee_name||'Unassigned')}</div></div>`).join('')||'<div class="empty">No jobs in the diary yet.</div>';const pending=cache.sheets.filter(s=>s.status==='submitted');$('dashPending').innerHTML=pending.length?pending.slice(0,4).map(s=>`<div style="padding:8px 0">${esc(s.title||'Job sheet')} · ${esc(s.employee_name||'')} <span class="pill">Awaiting review</span></div>`).join(''):'No job sheets awaiting review.'}
+function renderJobs(){$('jobsList').innerHTML=cache.jobs.length?cache.jobs.map(jobCard).join(''):'<div class="card empty">No jobs have been added yet. Tap “Add job” to create the first one.</div>'}
+function renderEmployees(){$('employeesList').innerHTML=cache.employees.length?cache.employees.map(e=>`<div class="card"><div class="row between"><div class="itemtitle">${esc(e.full_name)}</div><span class="pill">${e.active?'Active':'Inactive'}</span></div><div class="meta">${esc(e.email)}<br>Username: ${esc(e.username)}</div><div class="actions"><button class="btn ${e.active?'danger':'good'}" onclick="toggleEmployee('${esc(e.id)}',${e.active?'false':'true'})">${e.active?'Deactivate':'Reactivate'}</button></div></div>`).join(''):'<div class="card empty">No employees added yet.</div>'}
+function renderSheets(){$('sheetsList').innerHTML=cache.sheets.length?cache.sheets.map(s=>`<div class="card"><div class="row between"><div class="itemtitle">${esc(s.title||'Completed job sheet')}</div><span class="pill">${esc(s.status)}</span></div><div class="meta">${esc(s.company_name||'')} · ${esc(s.employee_name||'')}<br>Submitted: ${esc(s.submitted_at||s.created_at||'')}</div><div class="actions"><button class="btn secondary" onclick="viewSheet('${esc(s.id)}')">View / PDF</button>${s.status==='submitted'?`<button class="btn good" onclick="reviewSheet('${esc(s.id)}','approved')">Approve</button><button class="btn danger" onclick="reviewSheet('${esc(s.id)}','rejected')">Reject</button>`:''}</div></div>`).join(''):'<div class="card empty">No completed job sheets have been submitted yet.</div>'}
+function renderDocuments(){$('documentsList').innerHTML=cache.documents.length?cache.documents.map(d=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${esc(d.title||'Untitled document')}</b><div class="meta">Added: ${esc(d.created_at||'')}</div></div>`).join(''):'<div class="empty">No company document records found.</div>'}
+function modal(title,body){$('modalRoot').innerHTML=`<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><h2>${title}</h2><button class="close" onclick="closeModal()">×</button></div>${body}</div></div>`}
+function closeModal(){$('modalRoot').innerHTML=''}
+function jobForm(j={}){const active=cache.employees.filter(e=>e.active);modal(j.id?'Edit job':'Add a job',`<form id="jobForm"><label>Job title</label><input name="title" required maxlength="250" value="${esc(j.title||'')}"><div class="formgrid"><div><label>Company name</label><input name="company_name" value="${esc(j.company_name||'')}"></div><div><label>Site location</label><input name="site_location" value="${esc(j.site_location||'')}"></div><div><label>Date</label><input name="scheduled_date" type="date" required value="${esc(j.scheduled_date||'')}"></div><div><label>Time</label><input name="scheduled_time" type="time" value="${esc(j.scheduled_time||'')}"></div></div><label>Allocate to technician</label><select name="assigned_employee_id" required><option value="">Choose employee</option>${active.map(e=>`<option value="${esc(e.id)}" ${j.assigned_employee_id===e.id?'selected':''}>${esc(e.full_name)}</option>`).join('')}</select>${j.id?`<label>Status</label><select name="status"><option ${j.status==='allocated'?'selected':''}>allocated</option><option ${j.status==='in_progress'?'selected':''}>in_progress</option><option ${j.status==='completed'?'selected':''}>completed</option><option ${j.status==='cancelled'?'selected':''}>cancelled</option></select>`:''}<button class="btn" style="width:100%">Save job</button></form>`);$('jobForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),data=Object.fromEntries(f.entries());try{if(j.id)await api('/jobs/'+j.id,'PATCH',data);else await api('/jobs','POST',data);closeModal();await refreshAll();note('Job saved.')}catch(err){note(err.message)}}}
+$('addJobBtn').onclick=()=>{if(!cache.employees.some(e=>e.active)){note('Add an active employee before allocating a job.');go('employees');return}jobForm({})};
+window.editJob=id=>{const j=cache.jobs.find(x=>x.id===id);if(j)jobForm(j)};
+window.deleteJob=async id=>{if(!confirm('Delete this job? Jobs with submitted job sheets cannot be deleted.'))return;try{await api('/jobs/'+id,'DELETE');await refreshAll();note('Job deleted.')}catch(e){note(e.message)}};
+$('addEmployeeBtn').onclick=()=>{modal('Add employee',`<form id="employeeForm"><label>Full name</label><input name="full_name" required><label>Email address</label><input name="email" type="email" required><label>Username</label><input name="username" required><label>Temporary password (at least 12 characters)</label><input name="temporary_password" type="text" minlength="12" required><p class="small muted">Send the employee their username and temporary password securely. They will sign in to the Mobile Tech app when it is available.</p><button class="btn" style="width:100%">Create employee</button></form>`);$('employeeForm').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target).entries());try{await api('/employees','POST',data);closeModal();await refreshAll();note('Employee created.')}catch(err){note(err.message)}}};
+window.toggleEmployee=async(id,active)=>{if(!confirm(active?'Reactivate this employee?':'Deactivate this employee? They will be signed out.'))return;try{await api('/employees/'+id,'PATCH',{active});await refreshAll();note('Employee updated.')}catch(e){note(e.message)}};
+window.reviewSheet=async(id,status)=>{if(!confirm(status==='approved'?'Approve this job sheet?':'Reject this job sheet?'))return;try{await api('/job-sheets/'+id+'/review','PATCH',{status});await refreshAll();note('Job sheet '+status+'.')}catch(e){note(e.message)}};
+window.viewSheet=id=>{const s=cache.sheets.find(x=>x.id===id);if(!s)return;let form={};try{form=typeof s.form_data==='string'?JSON.parse(s.form_data):s.form_data||{}}catch{};const rows=Object.entries(form).map(([k,v])=>`<div style="padding:8px 0;border-bottom:1px solid #ddd"><b>${esc(k.replace(/_/g,' '))}</b><div>${esc(typeof v==='object'?JSON.stringify(v):v)}</div></div>`).join('');const content=`<div id="printArea"><h1>JUST ANOTHER REPAIR</h1><h2>Job Completion Sheet</h2><p><b>${esc(s.title||'')}</b></p><p>${esc(s.company_name||'')} · ${esc(s.site_location||'')}</p><p>Technician: ${esc(s.employee_name||'')}</p><p>Status: ${esc(s.status||'')}</p><hr>${rows||'<p>No form details recorded.</p>'}<h3>Other information</h3><p>${esc(s.other_info||'Not provided')}</p><p class="small">Submitted: ${esc(s.submitted_at||s.created_at||'')}</p></div><div class="actions no-print"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>`;modal('Job sheet',content)};
+(async()=>{if(token){try{const d=await api('/auth/me');showApp(d.user);await refreshAll()}catch{logout(false)}}})();
+</script>
+</body></html>
