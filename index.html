@@ -32,6 +32,9 @@ label{font-size:13px;font-weight:650;color:#405462;display:block}
 .pill{display:inline-block;border-radius:20px;padding:4px 9px;background:var(--pale);color:var(--navy);font-size:11px;font-weight:700;text-transform:capitalize}
 .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .empty{text-align:center;padding:28px 12px;color:var(--muted)}
+.diary-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.diary-month{font-size:18px;font-weight:750;color:var(--navy);text-align:center;flex:1}.diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.diary-dayname{text-align:center;font-size:11px;font-weight:750;color:var(--muted);padding:7px 0}.diary-cell{min-height:104px;background:white;border:1px solid var(--line);border-radius:8px;padding:5px;min-width:0;overflow-y:auto}.diary-cell.outside{background:#f5f7f8;opacity:.65}.diary-cell.today{border:2px solid var(--blue)}.diary-date{font-size:12px;font-weight:750;color:var(--navy);margin-bottom:5px}.diary-job{display:block;width:100%;border:0;border-left:4px solid var(--employee-colour);background:color-mix(in srgb,var(--employee-colour) 13%,white);color:var(--ink);border-radius:4px;padding:4px 4px;margin:3px 0;text-align:left;font-size:10px;line-height:1.25;overflow-wrap:anywhere}.diary-job strong{display:block;font-size:10px}.diary-add{border:0;background:transparent;color:var(--blue);font-size:10px;padding:3px 0}.employee-colour-row{display:flex;align-items:center;gap:8px;margin-top:10px}.employee-colour-row select{width:auto;min-width:145px;margin:0;padding:7px;font-size:12px}.colour-dot{width:13px;height:13px;border-radius:50%;display:inline-block;flex:0 0 auto}
+@media(max-width:520px){.diary-grid{gap:2px}.diary-cell{min-height:86px;padding:3px;border-radius:5px}.diary-date{font-size:11px}.diary-job{font-size:9px;padding:3px 2px;border-left-width:3px}.diary-job strong{font-size:9px}.diary-dayname{font-size:10px}.diary-add{font-size:9px}}
+
 #notice{position:fixed;bottom:15px;left:12px;right:12px;max-width:600px;margin:auto;background:#20313e;color:white;padding:12px 15px;border-radius:10px;display:none;z-index:20;box-shadow:0 5px 20px #0003}
 #login{max-width:430px;margin:8vh auto;padding:22px}
 #login .card{padding:22px}
@@ -94,7 +97,7 @@ hr{border:0;border-top:1px solid var(--line);margin:13px 0}
  <div id="userline"></div>
 </header>
 <nav id="tabs" class="hidden">
- <button data-tab="dashboard" class="active">Dashboard</button><button data-tab="jobs">Jobs diary</button><button data-tab="employees">Employees</button><button data-tab="sheets">Job sheets</button><button data-tab="documents">Documents</button>
+ <button data-tab="dashboard" class="active">Dashboard</button><button data-tab="diary">Diary</button><button data-tab="jobs">All jobs</button><button data-tab="employees">Employees</button><button data-tab="sheets">Job sheets</button><button data-tab="documents">Documents</button>
 </nav>
 <section id="login">
  <div class="card">
@@ -114,8 +117,13 @@ hr{border:0;border-top:1px solid var(--line);margin:13px 0}
    <div class="card"><div class="muted small">Job sheets submitted</div><div class="stat" id="statSheets">—</div></div>
    <div class="card"><div class="muted small">Awaiting review</div><div class="stat" id="statPending">—</div></div>
   </div>
-  <div class="card"><div class="row between"><h2>Upcoming jobs</h2><button class="btn secondary" data-go="jobs">View diary</button></div><div id="dashJobs"></div></div>
+  <div class="card"><div class="row between"><h2>Upcoming jobs</h2><button class="btn secondary" data-go="diary">View diary</button></div><div id="dashJobs"></div></div>
   <div class="card"><h2>Needs your attention</h2><div id="dashPending" class="muted">Loading…</div></div>
+ </section>
+ <section id="diary" class="view hidden">
+  <div class="row between"><div><h1>Monthly diary</h1><p class="muted small">Administrator view · employee colours stay assigned on this device.</p></div><button class="btn" id="diaryAddJob">+ Add job</button></div>
+  <div class="card"><div class="diary-toolbar"><button class="btn secondary" id="diaryPrev">‹</button><div class="diary-month" id="diaryMonth"></div><button class="btn secondary" id="diaryNext">›</button></div><div class="diary-grid" id="diaryCalendar"></div></div>
+  <div class="card"><h2>Employee colour key</h2><div id="diaryLegend"></div></div>
  </section>
  <section id="jobs" class="view hidden">
   <div class="row between"><h1>Jobs diary</h1><button class="btn" id="addJobBtn">+ Add job</button></div>
@@ -137,6 +145,9 @@ hr{border:0;border-top:1px solid var(--line);margin:13px 0}
 <script>
 const API='https://mobile-manager-api-new.gordon-turner-88.workers.dev';
 let token=localStorage.getItem('mm_token')||'', currentUser=null, cache={jobs:[],employees:[],sheets:[],documents:[]};
+let diaryMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+const employeePalette=['#2878b5','#26966f','#a45bb5','#d17a24','#c34d5a','#4d83a8','#8b7a35','#6474bd'];
+let employeeColours={};try{employeeColours=JSON.parse(localStorage.getItem('mm_employee_colours')||'{}')}catch{}
 const $=id=>document.getElementById(id);
 function note(msg){const n=$('notice');n.textContent=msg;n.style.display='block';clearTimeout(note.timer);note.timer=setTimeout(()=>n.style.display='none',3500)}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -151,15 +162,38 @@ function showApp(user){currentUser=user;$('login').classList.add('hidden');$('to
 function logout(show=true){token='';currentUser=null;localStorage.removeItem('mm_token');$('topbar').classList.add('hidden');$('tabs').classList.add('hidden');$('app').classList.add('hidden');$('login').classList.remove('hidden');if(show)note('You have signed out.')}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Signing in…';try{const d=await api('/auth/login','POST',{username:$('loginUser').value.trim(),password:$('loginPass').value});token=d.token;localStorage.setItem('mm_token',token);showApp(d.user);await refreshAll();}catch(err){note(err.message)}finally{b.disabled=false;b.textContent='Sign in'}});
 $('logoutBtn').onclick=async()=>{try{await api('/auth/logout','POST')}catch{}logout()};
-function go(tab){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));if(tab==='jobs')renderJobs();if(tab==='employees')renderEmployees();if(tab==='sheets')renderSheets();if(tab==='documents')renderDocuments()}
+function go(tab){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));if(tab==='diary')renderDiary();if(tab==='jobs')renderJobs();if(tab==='employees')renderEmployees();if(tab==='sheets')renderSheets();if(tab==='documents')renderDocuments()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-async function refreshAll(){try{const [j,e,s,d]=await Promise.all([api('/jobs'),api('/employees'),api('/job-sheets'),api('/company-documents')]);cache.jobs=j.jobs||[];cache.employees=e.employees||[];cache.sheets=s.job_sheets||[];cache.documents=d.company_documents||[];renderDashboard();renderJobs();renderEmployees();renderSheets();renderDocuments()}catch(err){note(err.message)}}
+async function refreshAll(){try{const [j,e,s,d]=await Promise.all([api('/jobs'),api('/employees'),api('/job-sheets'),api('/company-documents')]);cache.jobs=j.jobs||[];cache.employees=e.employees||[];cache.sheets=s.job_sheets||[];cache.documents=d.company_documents||[];renderDashboard();renderJobs();renderDiary();renderEmployees();renderSheets();renderDocuments()}catch(err){note(err.message)}}
 function dateText(d){if(!d)return 'Date not set';const x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
 function jobCard(j){return `<div class="card"><div class="row between"><div class="itemtitle">${esc(j.title)}</div><span class="pill">${esc(j.status||'allocated')}</span></div><div class="meta">${esc(j.company_name||'')} ${j.company_name&&j.site_location?'· ':''}${esc(j.site_location||'')}<br>${dateText(j.scheduled_date)}${j.scheduled_time?' · '+esc(j.scheduled_time):''}<br>Technician: ${esc(j.employee_name||'Not assigned')}</div><div class="actions"><button class="btn secondary" onclick="editJob('${esc(j.id)}')">Edit</button><button class="btn danger" onclick="deleteJob('${esc(j.id)}')">Delete</button></div></div>`}
 function renderDashboard(){$('statEmployees').textContent=cache.employees.filter(e=>e.active).length;$('statJobs').textContent=cache.jobs.length;$('statSheets').textContent=cache.sheets.length;$('statPending').textContent=cache.sheets.filter(s=>s.status==='submitted').length;const sorted=[...cache.jobs].sort((a,b)=>(a.scheduled_date||'').localeCompare(b.scheduled_date||''));$('dashJobs').innerHTML=sorted.slice(0,4).map(j=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${esc(j.title)}</b><div class="meta">${dateText(j.scheduled_date)} · ${esc(j.employee_name||'Unassigned')}</div></div>`).join('')||'<div class="empty">No jobs in the diary yet.</div>';const pending=cache.sheets.filter(s=>s.status==='submitted');$('dashPending').innerHTML=pending.length?pending.slice(0,4).map(s=>`<div style="padding:8px 0">${esc(s.title||'Job sheet')} · ${esc(s.employee_name||'')} <span class="pill">Awaiting review</span></div>`).join(''):'No job sheets awaiting review.'}
+function employeeColour(id){if(!id)return '#8a969e';if(!employeeColours[id]){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;employeeColours[id]=employeePalette[h%employeePalette.length];localStorage.setItem('mm_employee_colours',JSON.stringify(employeeColours));}return employeeColours[id]}
+function setEmployeeColour(id,colour){if(!employeePalette.includes(colour))return;employeeColours[id]=colour;localStorage.setItem('mm_employee_colours',JSON.stringify(employeeColours));renderDiary();renderEmployees();}
+function renderDiary(){
+ const year=diaryMonth.getFullYear(),month=diaryMonth.getMonth();
+ $('diaryMonth').textContent=diaryMonth.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+ const first=new Date(year,month,1),start=new Date(year,month,1-((first.getDay()+6)%7));
+ const today=new Date();today.setHours(0,0,0,0);
+ const names=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ let html=names.map(n=>`<div class="diary-dayname">${n}</div>`).join('');
+ for(let i=0;i<42;i++){
+  const d=new Date(start);d.setDate(start.getDate()+i);const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const jobs=cache.jobs.filter(j=>j.scheduled_date===key&&j.status!=='cancelled');
+  const classes=['diary-cell',d.getMonth()!==month?'outside':'',d.getTime()===today.getTime()?'today':''].filter(Boolean).join(' ');
+  const chips=jobs.map(j=>{const emp=cache.employees.find(e=>e.id===j.assigned_employee_id);const col=employeeColour(j.assigned_employee_id);return `<button class="diary-job" style="--employee-colour:${col}" onclick="editJob('${esc(j.id)}')"><strong>${esc(j.scheduled_time||'')}</strong>${esc(j.title||'Job')}<br><span>${esc(emp?.full_name||j.employee_name||'Unassigned')}</span></button>`}).join('');
+  html+=`<div class="${classes}"><div class="diary-date">${d.getDate()}</div>${chips}<button class="diary-add" onclick="addDiaryJob('${key}')">+ Add</button></div>`;
+ }
+ $('diaryCalendar').innerHTML=html;
+ $('diaryLegend').innerHTML=cache.employees.length?cache.employees.map(e=>`<div class="row" style="padding:5px 0"><span class="colour-dot" style="background:${employeeColour(e.id)}"></span><span>${esc(e.full_name)}</span>${e.active?'':' <span class="muted small">(inactive)</span>'}</div>`).join(''):'<span class="muted small">Add employees to see the colour key.</span>';
+}
+window.addDiaryJob=date=>{if(!cache.employees.some(e=>e.active)){note('Add an active employee before allocating a job.');go('employees');return}jobForm({scheduled_date:date})};
+$('diaryPrev').onclick=()=>{diaryMonth=new Date(diaryMonth.getFullYear(),diaryMonth.getMonth()-1,1);renderDiary()};
+$('diaryNext').onclick=()=>{diaryMonth=new Date(diaryMonth.getFullYear(),diaryMonth.getMonth()+1,1);renderDiary()};
+$('diaryAddJob').onclick=()=>{const y=diaryMonth.getFullYear(),m=String(diaryMonth.getMonth()+1).padStart(2,'0'),d=String(Math.min(new Date().getDate(),new Date(y,diaryMonth.getMonth()+1,0).getDate())).padStart(2,'0');addDiaryJob(`${y}-${m}-${d}`)};
 function renderJobs(){$('jobsList').innerHTML=cache.jobs.length?cache.jobs.map(jobCard).join(''):'<div class="card empty">No jobs have been added yet. Tap “Add job” to create the first one.</div>'}
-function renderEmployees(){$('employeesList').innerHTML=cache.employees.length?cache.employees.map(e=>`<div class="card"><div class="row between"><div class="itemtitle">${esc(e.full_name)}</div><span class="pill">${e.active?'Active':'Inactive'}</span></div><div class="meta">${esc(e.email)}<br>Username: ${esc(e.username)}</div><div class="actions"><button class="btn ${e.active?'danger':'good'}" onclick="toggleEmployee('${esc(e.id)}',${e.active?'false':'true'})">${e.active?'Deactivate':'Reactivate'}</button></div></div>`).join(''):'<div class="card empty">No employees added yet.</div>'}
+function renderEmployees(){$('employeesList').innerHTML=cache.employees.length?cache.employees.map(e=>`<div class="card"><div class="row between"><div class="itemtitle">${esc(e.full_name)}</div><span class="pill">${e.active?'Active':'Inactive'}</span></div><div class="meta">${esc(e.email)}<br>Username: ${esc(e.username)}</div><div class="employee-colour-row"><span class="colour-dot" style="background:${employeeColour(e.id)}"></span><label style="margin:0">Diary colour</label><select aria-label="Diary colour for ${esc(e.full_name)}" onchange="setEmployeeColour('${esc(e.id)}',this.value)">${employeePalette.map(c=>`<option value="${c}" ${employeeColour(e.id)===c?'selected':''}>${c===employeePalette[0]?'Blue':c===employeePalette[1]?'Green':c===employeePalette[2]?'Purple':c===employeePalette[3]?'Orange':c===employeePalette[4]?'Red':c===employeePalette[5]?'Teal':c===employeePalette[6]?'Gold':'Indigo'}</option>`).join('')}</select></div><div class="actions"><button class="btn ${e.active?'danger':'good'}" onclick="toggleEmployee('${esc(e.id)}',${e.active?'false':'true'})">${e.active?'Deactivate':'Reactivate'}</button></div></div>`).join(''):'<div class="card empty">No employees added yet.</div>'}
 function renderSheets(){$('sheetsList').innerHTML=cache.sheets.length?cache.sheets.map(s=>`<div class="card"><div class="row between"><div class="itemtitle">${esc(s.title||'Completed job sheet')}</div><span class="pill">${esc(s.status)}</span></div><div class="meta">${esc(s.company_name||'')} · ${esc(s.employee_name||'')}<br>Submitted: ${esc(s.submitted_at||s.created_at||'')}</div><div class="actions"><button class="btn secondary" onclick="viewSheet('${esc(s.id)}')">View / PDF</button>${s.status==='submitted'?`<button class="btn good" onclick="reviewSheet('${esc(s.id)}','approved')">Approve</button><button class="btn danger" onclick="reviewSheet('${esc(s.id)}','rejected')">Reject</button>`:''}</div></div>`).join(''):'<div class="card empty">No completed job sheets have been submitted yet.</div>'}
 function renderDocuments(){$('documentsList').innerHTML=cache.documents.length?cache.documents.map(d=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${esc(d.title||'Untitled document')}</b><div class="meta">Added: ${esc(d.created_at||'')}</div></div>`).join(''):'<div class="empty">No company document records found.</div>'}
 function modal(title,body){$('modalRoot').innerHTML=`<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><h2>${title}</h2><button class="close" onclick="closeModal()">×</button></div>${body}</div></div>`}
