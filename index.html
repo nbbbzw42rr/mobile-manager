@@ -44,7 +44,69 @@ textarea{min-height:90px;resize:vertical}
 hr{border:0;border-top:1px solid var(--line);margin:13px 0}
 @media(min-width:650px){.modalback{align-items:center}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:520px){.formgrid{grid-template-columns:1fr}.headerline .btn{padding:8px 10px}.grid{gap:8px}.card{padding:13px}}
-@media print{header,nav,.no-print,#notice{display:none!important}body{background:white}main{padding:0;max-width:none}.card{box-shadow:none;break-inside:avoid;border:1px solid #bbb}#printArea{display:block!important}}
+
+.print-sheet{font-size:14px;line-height:1.5;color:#20313e}
+.print-brand{border-bottom:3px solid #173b57;padding:0 0 9px;margin-bottom:13px}
+.print-brand strong{display:block;color:#173b57;font-size:20px;letter-spacing:.5px}
+.print-brand span{display:block;color:#657785;font-size:12px;margin-top:2px}
+.print-title{font-size:23px;color:#173b57;margin:0 0 11px}
+.print-section-title{font-size:16px;color:#173b57;margin:18px 0 8px;padding-bottom:4px;border-bottom:1px solid #cbd7df}
+.print-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;background:#f2f6f8;border:1px solid #dce5eb;border-radius:7px;padding:10px}
+.print-field small{display:block;color:#657785;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.print-field strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.print-attendance{display:flex;gap:25px;background:#f2f6f8;border:1px solid #dce5eb;border-radius:7px;padding:9px 11px}
+.print-repair{border:1px solid #cbd7df;border-radius:7px;padding:10px;margin:9px 0}
+.print-repair h3{font-size:15px;color:#173b57;margin:0 0 8px}
+.print-repair-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
+.print-photos{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
+.print-photo-group{border:1px solid #dce5eb;border-radius:6px;padding:7px;min-width:0}
+.print-photo-group h4{margin:0 0 6px;font-size:11px;color:#173b57}
+.print-photo-list{display:flex;flex-wrap:wrap;gap:6px}
+.print-photo{width:100%;max-width:100%;height:150px;object-fit:contain;background:#f5f7f8;border:1px solid #e2e7eb;border-radius:4px}
+.print-no-photo{font-size:12px;color:#657785;font-style:italic}
+.print-notes{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dce5eb;border-radius:6px;padding:9px;min-height:28px}
+.print-declaration{background:#f2f6f8;border-left:3px solid #2c668d;padding:9px 11px}
+.print-signature{display:block;max-width:280px;width:100%;height:95px;object-fit:contain;object-position:left center;border:1px solid #dce5eb;border-radius:5px;margin-top:5px}
+.print-signature-missing{color:#a33a36;font-style:italic}
+.print-small{font-size:12px;color:#657785}
+@media(max-width:520px){.print-summary,.print-repair-grid,.print-photos{grid-template-columns:1fr}}
+
+@page{size:A4;margin:14mm 13mm 17mm}
+@media print{
+ html,body{background:#fff!important;color:#20313e!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ header,nav,.no-print,#notice{display:none!important}
+ main{padding:0!important;max-width:none!important}
+ .modalback{position:static!important;display:block!important;padding:0!important;background:transparent!important}
+ .modal{width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
+ .modalhead{display:none!important}
+ #printArea{display:block!important}
+ .print-sheet{font-size:10pt;line-height:1.42;color:#20313e}
+ .print-brand{border-bottom:3px solid #173b57;padding:0 0 9px;margin-bottom:13px}
+ .print-brand strong{display:block;color:#173b57;font-size:17pt;letter-spacing:.5px}
+ .print-brand span{display:block;color:#657785;font-size:9pt;margin-top:2px}
+ .print-title{font-size:18pt;color:#173b57;margin:0 0 11px}
+ .print-section-title{font-size:11pt;color:#173b57;margin:16px 0 7px;padding-bottom:4px;border-bottom:1px solid #cbd7df;break-after:avoid}
+ .print-summary{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;background:#f2f6f8;border:1px solid #dce5eb;border-radius:7px;padding:10px}
+ .print-field small{display:block;color:#657785;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+ .print-field strong{display:block;font-size:9.5pt;overflow-wrap:anywhere}
+ .print-attendance{display:flex;gap:25px;background:#f2f6f8;border:1px solid #dce5eb;border-radius:7px;padding:9px 11px}
+ .print-repair{border:1px solid #cbd7df;border-radius:7px;padding:10px;margin:9px 0;break-inside:avoid-page}
+ .print-repair h3{font-size:11pt;color:#173b57;margin:0 0 8px}
+ .print-repair-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+ .print-photos{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
+ .print-photo-group{border:1px solid #dce5eb;border-radius:6px;padding:7px;min-width:0}
+ .print-photo-group h4{margin:0 0 6px;font-size:8.5pt;color:#173b57}
+ .print-photo-list{display:flex;flex-wrap:wrap;gap:5px}
+ .print-photo{width:100%;max-width:100%;height:105px;object-fit:contain;background:#f5f7f8;border:1px solid #e2e7eb;border-radius:4px}
+ .print-no-photo{font-size:8pt;color:#657785;font-style:italic}
+ .print-notes{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dce5eb;border-radius:6px;padding:9px;min-height:28px}
+ .print-declaration{background:#f2f6f8;border-left:3px solid #2c668d;padding:9px 11px}
+ .print-signature{display:block;max-width:280px;width:100%;height:85px;object-fit:contain;object-position:left center;border:1px solid #dce5eb;border-radius:5px;margin-top:5px}
+ .print-signature-missing{color:#a33a36;font-style:italic}
+ .print-footer{position:fixed;bottom:-10mm;left:0;right:0;text-align:center;font-size:8pt;color:#657785;border-top:1px solid #dce5eb;padding-top:4px}
+ .print-footer:after{content:"Page " counter(page)}
+ .print-small{font-size:8pt;color:#657785}
+}
 </style>
 </head>
 <body>
@@ -130,7 +192,75 @@ window.deleteJob=async id=>{if(!confirm('Delete this job? Jobs with submitted jo
 $('addEmployeeBtn').onclick=()=>{modal('Add employee',`<form id="employeeForm"><label>Full name</label><input name="full_name" required><label>Email address</label><input name="email" type="email" required><label>Username</label><input name="username" required><label>Temporary password (at least 12 characters)</label><input name="temporary_password" type="text" minlength="12" required><p class="small muted">Send the employee their username and temporary password securely. They will sign in to the Mobile Tech app when it is available.</p><button class="btn" style="width:100%">Create employee</button></form>`);$('employeeForm').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target).entries());try{await api('/employees','POST',data);closeModal();await refreshAll();note('Employee created.')}catch(err){note(err.message)}}};
 window.toggleEmployee=async(id,active)=>{if(!confirm(active?'Reactivate this employee?':'Deactivate this employee? They will be signed out.'))return;try{await api('/employees/'+id,'PATCH',{active});await refreshAll();note('Employee updated.')}catch(e){note(e.message)}};
 window.reviewSheet=async(id,status)=>{if(!confirm(status==='approved'?'Approve this job sheet?':'Reject this job sheet?'))return;try{await api('/job-sheets/'+id+'/review','PATCH',{status});await refreshAll();note('Job sheet '+status+'.')}catch(e){note(e.message)}};
-window.viewSheet=id=>{const s=cache.sheets.find(x=>x.id===id);if(!s)return;let form={};try{form=typeof s.form_data==='string'?JSON.parse(s.form_data):s.form_data||{}}catch{};const rows=Object.entries(form).map(([k,v])=>`<div style="padding:8px 0;border-bottom:1px solid #ddd"><b>${esc(k.replace(/_/g,' '))}</b><div>${esc(typeof v==='object'?JSON.stringify(v):v)}</div></div>`).join('');const content=`<div id="printArea"><h1>JUST ANOTHER REPAIR</h1><h2>Job Completion Sheet</h2><p><b>${esc(s.title||'')}</b></p><p>${esc(s.company_name||'')} · ${esc(s.site_location||'')}</p><p>Technician: ${esc(s.employee_name||'')}</p><p>Status: ${esc(s.status||'')}</p><hr>${rows||'<p>No form details recorded.</p>'}<h3>Other information</h3><p>${esc(s.other_info||'Not provided')}</p><p class="small">Submitted: ${esc(s.submitted_at||s.created_at||'')}</p></div><div class="actions no-print"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>`;modal('Job sheet',content)};
+window.viewSheet=id=>{
+ const s=cache.sheets.find(x=>x.id===id);if(!s)return;
+ let form={};try{form=typeof s.form_data==='string'?JSON.parse(s.form_data):s.form_data||{}}catch{}
+ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ const labelOf=k=>String(k||'Details').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+ const isImageKey=k=>/(photo|image|picture|signature|sign.?off)/i.test(String(k||''));
+ const imageSrc=(v,k='')=>{
+  if(typeof v==='string'){
+   const t=v.trim();
+   if(/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(t))return t;
+   if(isImageKey(k)&&t.length>180&&/^[A-Za-z0-9+/=\r\n]+$/.test(t))return 'data:image/jpeg;base64,'+t.replace(/\s/g,'');
+  }
+  if(obj(v)){
+   for(const key of ['data','base64','url','src','image']){if(v[key]&&typeof v[key]==='string'){const got=imageSrc(v[key],k||key);if(got)return got}}
+  }
+  return '';
+ };
+ const findValue=(o,pattern)=>{
+  if(!obj(o))return undefined;
+  for(const [k,v] of Object.entries(o))if(pattern.test(k)&&v!==null&&v!==undefined&&v!=='')return v;
+  for(const v of Object.values(o))if(obj(v)){const got=findValue(v,pattern);if(got!==undefined)return got}
+  return undefined;
+ };
+ const field=(label,value)=>`<div class="print-field"><small>${esc(label)}</small><strong>${esc(value===undefined||value===null||value===''?'—':typeof value==='boolean'?(value?'Yes':'No'):value)}</strong></div>`;
+ const renderDetails=(o,skip=new Set())=>{
+  if(!obj(o))return '';
+  return Object.entries(o).filter(([k,v])=>!skip.has(k)&&v!==null&&v!==undefined&&v!=='').map(([k,v])=>{
+   const label=labelOf(k),src=imageSrc(v,k);
+   if(src)return `<div class="print-photo-group"><h4>${esc(label)}</h4><img class="print-photo" src="${esc(src)}" alt="${esc(label)}"></div>`;
+   if(Array.isArray(v))return `<div class="print-field"><small>${esc(label)}</small><strong>${v.map(x=>esc(typeof x==='object'?JSON.stringify(x):x)).join(', ')}</strong></div>`;
+   if(obj(v))return `<div class="print-field"><small>${esc(label)}</small><div class="print-repair-grid">${renderDetails(v)}</div></div>`;
+   if(typeof v==='string'&&v.length>300&&/^[A-Za-z0-9+/=\r\n]+$/.test(v)&&isImageKey(k))return '';
+   return field(label,v);
+  }).join('');
+ };
+ const repairsValue=findValue(form,/^repairs?$|repair_items|work_items/i);
+ let repairs=[];
+ if(Array.isArray(repairsValue))repairs=repairsValue;
+ else if(obj(repairsValue))repairs=Object.entries(repairsValue).map(([k,v])=>obj(v)?{entry:k,...v}:{entry:k,details:v});
+ const repairHtml=repairs.length?repairs.map((r,i)=>{
+  if(!obj(r))return `<section class="print-repair"><h3>Repair ${i+1}</h3><div>${esc(r)}</div></section>`;
+  const photos=Object.entries(r).filter(([k,v])=>imageSrc(v,k));
+  const photoHtml=photos.length?`<div class="print-photos">${photos.map(([k,v])=>`<div class="print-photo-group"><h4>${esc(labelOf(k))}</h4><img class="print-photo" src="${esc(imageSrc(v,k))}" alt="${esc(labelOf(k))}"></div>`).join('')}</div>`:'';
+  return `<section class="print-repair"><h3>Repair ${i+1}</h3><div class="print-repair-grid">${renderDetails(r,new Set(photos.map(([k])=>k)))}</div>${photoHtml}</section>`;
+ }).join(''):'<p class="print-small">No individual repair entries were recorded.</p>';
+ const signatureValue=findValue(form,/customer.?signature|signature|sign.?off/i);
+ const signature=imageSrc(signatureValue,'signature');
+ const customerName=findValue(form,/customer.?name|client.?name|contact.?name/i);
+ const customerPosition=findValue(form,/customer.?position|position|job.?title/i);
+ const arrival=findValue(form,/arrival.?time|time.?arrived|start.?time/i);
+ const departure=findValue(form,/departure.?time|time.?left|finish.?time/i);
+ const employeeConfirm=findValue(form,/employee.?confirmation|employee.?confirmed|technician.?confirmation/i);
+ const declaration=findValue(form,/customer.?declaration|customer.?confirmation|declaration/i);
+ const topFields=renderDetails(form,new Set(['repairs','repair','customer_signature','signature','customer_name','customer_position','arrival_time','departure_time','employee_confirmation','customer_declaration']));
+ const content=`<div id="printArea" class="print-sheet">
+  <div class="print-brand"><strong>JUST ANOTHER REPAIR</strong><span>Professional repair &amp; restoration · Job record</span></div>
+  <h1 class="print-title">Job Completion Sheet</h1>
+  <div class="print-summary">${field('Job',s.title||form.job_title||form.title)}${field('Company',s.company_name||form.company_name)}${field('Site / Address',s.site_location||form.site_location)}${field('Technician',s.employee_name||form.employee_name)}${field('Date',s.scheduled_date||form.job_date||form.date)}${field('Submission status',s.status)}${field('Submitted',s.submitted_at||s.created_at)}</div>
+  <h2 class="print-section-title">Attendance</h2><div class="print-attendance"><div><small>ARRIVAL</small><br><strong>${esc(arrival??'—')}</strong></div><div><small>DEPARTURE</small><br><strong>${esc(departure??'—')}</strong></div></div>
+  ${topFields?`<h2 class="print-section-title">Job details</h2><div class="print-summary">${topFields}</div>`:''}
+  <h2 class="print-section-title">Repairs carried out</h2>${repairHtml}
+  <h2 class="print-section-title">Additional information</h2><div class="print-notes">${esc(s.other_info||form.other_info||form.notes||'Not provided')}</div>
+  <h2 class="print-section-title">Customer / site representative sign-off</h2><div class="print-declaration">${esc(declaration||'I confirm that I have inspected the repairs listed above and acknowledge the work carried out.')}</div>
+  <div class="print-summary" style="margin-top:9px">${field('Customer name',customerName)}${field('Position',customerPosition)}${field('Employee confirmation',employeeConfirm===undefined?'Not recorded':employeeConfirm)}</div>
+  <div style="margin-top:10px"><small><strong>CUSTOMER / SITE REPRESENTATIVE SIGNATURE</strong></small>${signature?`<img class="print-signature" src="${esc(signature)}" alt="Customer signature">`:'<div class="print-signature-missing">No signature image recorded</div>'}</div>
+  <div class="print-footer">JUST ANOTHER REPAIR · JOB COMPLETION RECORD · </div>
+ </div><div class="actions no-print"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>`;
+ modal('Job completion sheet',content);
+};
 (async()=>{if(token){try{const d=await api('/auth/me');showApp(d.user);await refreshAll()}catch{logout(false)}}})();
 </script>
 </body></html>
