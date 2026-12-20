@@ -44,33 +44,6 @@ textarea{min-height:90px;resize:vertical}
 hr{border:0;border-top:1px solid var(--line);margin:13px 0}
 @media(min-width:650px){.modalback{align-items:center}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:520px){.formgrid{grid-template-columns:1fr}.headerline .btn{padding:8px 10px}.grid{gap:8px}.card{padding:13px}}
-
-.print-sheet{font-size:14px;line-height:1.5;color:#20313e}
-.print-brand{border-bottom:3px solid #173b57;padding:0 0 9px;margin-bottom:13px}
-.print-brand strong{display:block;color:#173b57;font-size:20px;letter-spacing:.5px}
-.print-brand span{display:block;color:#657785;font-size:12px;margin-top:2px}
-.print-title{font-size:23px;color:#173b57;margin:0 0 11px}
-.print-section-title{font-size:16px;color:#173b57;margin:18px 0 8px;padding-bottom:4px;border-bottom:1px solid #cbd7df}
-.print-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;background:#f2f6f8;border:1px solid #dce5eb;border-radius:7px;padding:10px}
-.print-field small{display:block;color:#657785;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
-.print-field strong{display:block;font-size:13px;overflow-wrap:anywhere}
-.print-attendance{display:flex;gap:25px;background:#f2f6f8;border:1px solid #dce5eb;border-radius:7px;padding:9px 11px}
-.print-repair{border:1px solid #cbd7df;border-radius:7px;padding:10px;margin:9px 0}
-.print-repair h3{font-size:15px;color:#173b57;margin:0 0 8px}
-.print-repair-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
-.print-photos{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
-.print-photo-group{border:1px solid #dce5eb;border-radius:6px;padding:7px;min-width:0}
-.print-photo-group h4{margin:0 0 6px;font-size:11px;color:#173b57}
-.print-photo-list{display:flex;flex-wrap:wrap;gap:6px}
-.print-photo{width:100%;max-width:100%;height:150px;object-fit:contain;background:#f5f7f8;border:1px solid #e2e7eb;border-radius:4px}
-.print-no-photo{font-size:12px;color:#657785;font-style:italic}
-.print-notes{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dce5eb;border-radius:6px;padding:9px;min-height:28px}
-.print-declaration{background:#f2f6f8;border-left:3px solid #2c668d;padding:9px 11px}
-.print-signature{display:block;max-width:280px;width:100%;height:95px;object-fit:contain;object-position:left center;border:1px solid #dce5eb;border-radius:5px;margin-top:5px}
-.print-signature-missing{color:#a33a36;font-style:italic}
-.print-small{font-size:12px;color:#657785}
-@media(max-width:520px){.print-summary,.print-repair-grid,.print-photos{grid-template-columns:1fr}}
-
 @page{size:A4;margin:14mm 13mm 17mm}
 @media print{
  html,body{background:#fff!important;color:#20313e!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -96,8 +69,11 @@ hr{border:0;border-top:1px solid var(--line);margin:13px 0}
  .print-photos{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
  .print-photo-group{border:1px solid #dce5eb;border-radius:6px;padding:7px;min-width:0}
  .print-photo-group h4{margin:0 0 6px;font-size:8.5pt;color:#173b57}
- .print-photo-list{display:flex;flex-wrap:wrap;gap:5px}
- .print-photo{width:100%;max-width:100%;height:105px;object-fit:contain;background:#f5f7f8;border:1px solid #e2e7eb;border-radius:4px}
+ .print-photo-list{display:flex;flex-wrap:wrap;gap:8px}
+ .print-photo{display:block;width:100%;max-width:100%;height:190px;object-fit:contain;background:#f5f7f8;border:1px solid #e2e7eb;border-radius:4px}
+ .print-photo-appendix{break-before:page;page-break-before:always}
+ .print-photo-appendix .print-photo-card{break-inside:avoid-page;border:1px solid #dce5eb;border-radius:7px;padding:8px;margin:10px 0}
+ .print-photo-appendix .print-photo{height:230px}
  .print-no-photo{font-size:8pt;color:#657785;font-style:italic}
  .print-notes{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dce5eb;border-radius:6px;padding:9px;min-height:28px}
  .print-declaration{background:#f2f6f8;border-left:3px solid #2c668d;padding:9px 11px}
@@ -195,71 +171,54 @@ window.reviewSheet=async(id,status)=>{if(!confirm(status==='approved'?'Approve t
 window.viewSheet=id=>{
  const s=cache.sheets.find(x=>x.id===id);if(!s)return;
  let form={};try{form=typeof s.form_data==='string'?JSON.parse(s.form_data):s.form_data||{}}catch{}
- const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
- const labelOf=k=>String(k||'Details').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
- const isImageKey=k=>/(photo|image|picture|signature|sign.?off)/i.test(String(k||''));
- const imageSrc=(v,k='')=>{
-  if(typeof v==='string'){
-   const t=v.trim();
-   if(/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(t))return t;
-   if(isImageKey(k)&&t.length>180&&/^[A-Za-z0-9+/=\r\n]+$/.test(t))return 'data:image/jpeg;base64,'+t.replace(/\s/g,'');
+ const job=form.job||{};
+ const imageSource=value=>{
+  if(value&&typeof value==='object'){
+   value=value.data||value.data_url||value.image_url||value.public_url||value.download_url||value.file_url||value.url||value.src||value.base64||'';
   }
-  if(obj(v)){
-   for(const key of ['data','base64','url','src','image']){if(v[key]&&typeof v[key]==='string'){const got=imageSrc(v[key],k||key);if(got)return got}}
-  }
+  if(typeof value!=='string')return '';
+  const v=value.trim();
+  if(/^data:image\//i.test(v)||/^https?:\/\//i.test(v)||/^blob:/i.test(v))return v;
+  if(/^[A-Za-z0-9+/]+=*$/.test(v)&&v.length>100)return 'data:image/jpeg;base64,'+v;
   return '';
  };
- const findValue=(o,pattern)=>{
-  if(!obj(o))return undefined;
-  for(const [k,v] of Object.entries(o))if(pattern.test(k)&&v!==null&&v!==undefined&&v!=='')return v;
-  for(const v of Object.values(o))if(obj(v)){const got=findValue(v,pattern);if(got!==undefined)return got}
-  return undefined;
- };
- const field=(label,value)=>`<div class="print-field"><small>${esc(label)}</small><strong>${esc(value===undefined||value===null||value===''?'—':typeof value==='boolean'?(value?'Yes':'No'):value)}</strong></div>`;
- const renderDetails=(o,skip=new Set())=>{
-  if(!obj(o))return '';
-  return Object.entries(o).filter(([k,v])=>!skip.has(k)&&v!==null&&v!==undefined&&v!=='').map(([k,v])=>{
-   const label=labelOf(k),src=imageSrc(v,k);
-   if(src)return `<div class="print-photo-group"><h4>${esc(label)}</h4><img class="print-photo" src="${esc(src)}" alt="${esc(label)}"></div>`;
-   if(Array.isArray(v))return `<div class="print-field"><small>${esc(label)}</small><strong>${v.map(x=>esc(typeof x==='object'?JSON.stringify(x):x)).join(', ')}</strong></div>`;
-   if(obj(v))return `<div class="print-field"><small>${esc(label)}</small><div class="print-repair-grid">${renderDetails(v)}</div></div>`;
-   if(typeof v==='string'&&v.length>300&&/^[A-Za-z0-9+/=\r\n]+$/.test(v)&&isImageKey(k))return '';
-   return field(label,v);
-  }).join('');
- };
- const repairsValue=findValue(form,/^repairs?$|repair_items|work_items/i);
- let repairs=[];
- if(Array.isArray(repairsValue))repairs=repairsValue;
- else if(obj(repairsValue))repairs=Object.entries(repairsValue).map(([k,v])=>obj(v)?{entry:k,...v}:{entry:k,details:v});
+ const field=(label,value)=>`<div class="print-field"><small>${label}</small><strong>${esc(value||'—')}</strong></div>`;
+ const repairs=Array.isArray(form.repairs)?form.repairs:[];
+ const allPhotos=[];
+ repairs.forEach((r,i)=>{
+  const photos=Array.isArray(r.photos)?r.photos:[];
+  photos.forEach((p,n)=>{
+   const src=imageSource(p);
+   if(src)allPhotos.push({src,type:(p&&typeof p==='object'?(p.type||p.label||'Photo'):'Photo'),repair:i+1,number:n+1,name:p&&typeof p==='object'?(p.name||''):''});
+  });
+ });
  const repairHtml=repairs.length?repairs.map((r,i)=>{
-  if(!obj(r))return `<section class="print-repair"><h3>Repair ${i+1}</h3><div>${esc(r)}</div></section>`;
-  const photos=Object.entries(r).filter(([k,v])=>imageSrc(v,k));
-  const photoHtml=photos.length?`<div class="print-photos">${photos.map(([k,v])=>`<div class="print-photo-group"><h4>${esc(labelOf(k))}</h4><img class="print-photo" src="${esc(imageSrc(v,k))}" alt="${esc(labelOf(k))}"></div>`).join('')}</div>`:'';
-  return `<section class="print-repair"><h3>Repair ${i+1}</h3><div class="print-repair-grid">${renderDetails(r,new Set(photos.map(([k])=>k)))}</div>${photoHtml}</section>`;
+  const photos=Array.isArray(r.photos)?r.photos:[];
+  const count=photos.filter(p=>imageSource(p)).length;
+  return `<section class="print-repair"><h3>Repair ${i+1}</h3><div class="print-repair-grid">${field('Plot / House No',r.plot_house_no)}${field('Location',r.location)}${field('Item',r.item)}${field('Material',r.material)}${field('Damage',r.damage)}${field('Quantity',r.quantity)}</div><p class="print-small">${count} photograph${count===1?'':'s'} attached in the photo appendix.</p></section>`;
  }).join(''):'<p class="print-small">No individual repair entries were recorded.</p>';
- const signatureValue=findValue(form,/customer.?signature|signature|sign.?off/i);
- const signature=imageSrc(signatureValue,'signature');
- const customerName=findValue(form,/customer.?name|client.?name|contact.?name/i);
- const customerPosition=findValue(form,/customer.?position|position|job.?title/i);
- const arrival=findValue(form,/arrival.?time|time.?arrived|start.?time/i);
- const departure=findValue(form,/departure.?time|time.?left|finish.?time/i);
- const employeeConfirm=findValue(form,/employee.?confirmation|employee.?confirmed|technician.?confirmation/i);
- const declaration=findValue(form,/customer.?declaration|customer.?confirmation|declaration/i);
- const topFields=renderDetails(form,new Set(['repairs','repair','customer_signature','signature','customer_name','customer_position','arrival_time','departure_time','employee_confirmation','customer_declaration']));
+ const signature=imageSource(form.customer_signature||form.signature||form.customer_sign);
+ const appendix=allPhotos.length?`<section class="print-photo-appendix"><h2 class="print-section-title">Photographic evidence</h2><p class="print-small">Before-and-after photographs attached to this job sheet.</p>${allPhotos.map((p,i)=>`<div class="print-photo-card"><strong>Repair ${p.repair} · ${esc(p.type)} photo ${p.number}</strong>${p.name?`<div class="print-small">${esc(p.name)}</div>`:''}<img class="print-photo" src="${esc(p.src)}" alt="Repair ${p.repair} ${esc(p.type)} photograph"></div>`).join('')}</section>`:'<section class="print-photo-appendix"><h2 class="print-section-title">Photographic evidence</h2><p class="print-photo-missing">No usable photo image data was returned with this job sheet. Please check the saved photo values in the submitted record.</p></section>';
  const content=`<div id="printArea" class="print-sheet">
-  <div class="print-brand"><strong>JUST ANOTHER REPAIR</strong><span>Professional repair &amp; restoration · Job record</span></div>
+  <div class="print-brand"><strong>JUST ANOTHER REPAIR</strong><span>Professional repair & restoration · Job record</span></div>
   <h1 class="print-title">Job Completion Sheet</h1>
-  <div class="print-summary">${field('Job',s.title||form.job_title||form.title)}${field('Company',s.company_name||form.company_name)}${field('Site / Address',s.site_location||form.site_location)}${field('Technician',s.employee_name||form.employee_name)}${field('Date',s.scheduled_date||form.job_date||form.date)}${field('Submission status',s.status)}${field('Submitted',s.submitted_at||s.created_at)}</div>
-  <h2 class="print-section-title">Attendance</h2><div class="print-attendance"><div><small>ARRIVAL</small><br><strong>${esc(arrival??'—')}</strong></div><div><small>DEPARTURE</small><br><strong>${esc(departure??'—')}</strong></div></div>
-  ${topFields?`<h2 class="print-section-title">Job details</h2><div class="print-summary">${topFields}</div>`:''}
+  <div class="print-summary">${field('Job',job.title||s.title)}${field('Company',job.company_name||s.company_name)}${field('Site / Address',job.site_location||s.site_location)}${field('Technician',s.employee_name||'')}${field('Scheduled date',job.scheduled_date||s.scheduled_date)}${field('Scheduled time',job.scheduled_time||s.scheduled_time)}${field('Submission status',s.status)}${field('Submitted',s.submitted_at||s.created_at)}</div>
+  <h2 class="print-section-title">Attendance</h2><div class="print-attendance"><div><small>ARRIVAL</small><br><strong>${esc(form.arrival_time||'—')}</strong></div><div><small>DEPARTURE</small><br><strong>${esc(form.departure_time||'—')}</strong></div></div>
   <h2 class="print-section-title">Repairs carried out</h2>${repairHtml}
-  <h2 class="print-section-title">Additional information</h2><div class="print-notes">${esc(s.other_info||form.other_info||form.notes||'Not provided')}</div>
-  <h2 class="print-section-title">Customer / site representative sign-off</h2><div class="print-declaration">${esc(declaration||'I confirm that I have inspected the repairs listed above and acknowledge the work carried out.')}</div>
-  <div class="print-summary" style="margin-top:9px">${field('Customer name',customerName)}${field('Position',customerPosition)}${field('Employee confirmation',employeeConfirm===undefined?'Not recorded':employeeConfirm)}</div>
+  <h2 class="print-section-title">Additional information</h2><div class="print-notes">${esc(s.other_info||'Not provided')}</div>
+  <h2 class="print-section-title">Customer / site representative sign-off</h2><div class="print-declaration">${esc(form.customer_declaration||'I confirm that I have inspected the repairs listed above and am satisfied with the work carried out.')}</div>
+  <div class="print-summary" style="margin-top:9px">${field('Customer name',form.customer_name)}${field('Position',form.customer_position)}${field('Employee confirmation',form.employee_confirmation?'Confirmed':'Not recorded')}</div>
   <div style="margin-top:10px"><small><strong>CUSTOMER / SITE REPRESENTATIVE SIGNATURE</strong></small>${signature?`<img class="print-signature" src="${esc(signature)}" alt="Customer signature">`:'<div class="print-signature-missing">No signature image recorded</div>'}</div>
+  ${appendix}
   <div class="print-footer">JUST ANOTHER REPAIR · JOB COMPLETION RECORD · </div>
- </div><div class="actions no-print"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>`;
+ </div><div class="actions no-print"><button class="btn" onclick="printJobSheet()">Print / Save as PDF</button></div>`;
  modal('Job completion sheet',content);
+};
+window.printJobSheet=async()=>{
+ const area=$('printArea');
+ const imgs=[...area.querySelectorAll('img')];
+ await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,10000)})));
+ window.print();
 };
 (async()=>{if(token){try{const d=await api('/auth/me');showApp(d.user);await refreshAll()}catch{logout(false)}}})();
 </script>
