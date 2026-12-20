@@ -46,8 +46,12 @@ hr{border:0;border-top:1px solid var(--line);margin:13px 0}
 @media(max-width:520px){.formgrid{grid-template-columns:1fr}.headerline .btn{padding:8px 10px}.grid{gap:8px}.card{padding:13px}}
 @page{size:A4;margin:14mm 13mm 17mm}
 @media print{
+ /* Print isolation: only the selected job-sheet modal may appear in the PDF. */
+ body *{visibility:hidden!important}
+ #modalRoot,#modalRoot *{visibility:visible!important}
+ #modalRoot{position:absolute!important;inset:0!important;width:100%!important}
  html,body{background:#fff!important;color:#20313e!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
- header,nav,.no-print,#notice{display:none!important}
+ header,nav,main,#notice,.no-print{display:none!important}
  main{padding:0!important;max-width:none!important}
  .modalback{position:static!important;display:block!important;padding:0!important;background:transparent!important}
  .modal{width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
