@@ -1,0 +1,282 @@
+/**
+ * MOBILE MANAGER API — fresh Cloudflare Worker
+ * Matches the EXISTING mobile-manager-db schema supplied by the user.
+ * Required binding: DB (existing D1 database mobile-manager-db)
+ * Required secret: SETUP_SECRET (new, private, strong value)
+ * Optional variable: ALLOWED_ORIGINS (comma-separated frontend origins)
+ *
+ * This API does not create, drop, or migrate database tables.
+ */
+const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
+  status,
+  headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }
+});
+const fail = (message, status = 400) => json({ error: message }, status);
+const makeId = () => crypto.randomUUID();
+const encoder = new TextEncoder();
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+const fromB64url = (value) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((value.length + 3) % 4)), c => c.charCodeAt(0));
+async function sha256(value) {
+  return b64url(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
+}
+async function hashPassword(password, salt = b64url(crypto.getRandomValues(new Uint8Array(16)))) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: fromB64url(salt), iterations: 100000, hash: 'SHA-256' }, key, 256);
+  return `pbkdf2$100000$${salt}$${b64url(bits)}`;
+}
+async function verifyPassword(password, stored) {
+  const [scheme, rounds, salt, expected] = String(stored || '').split('$');
+  if (scheme !== 'pbkdf2' || Number(rounds) !== 100000 || !salt || !expected) return false;
+  const actual = await hashPassword(password, salt);
+  return actual.split('$')[3] === expected;
+}
+async function readBody(request) {
+  try { return await request.json(); } catch { return null; }
+}
+const validText = (value, max = 300) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+const isAdmin = (user) => user?.role === 'admin';
+function corsHeaders(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
+  const permitted = !origin || allowed.length === 0 || allowed.includes(origin);
+  return {
+    'Access-Control-Allow-Origin': permitted ? (allowed.length ? (origin || allowed[0]) : '*') : 'null',
+    'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Setup-Secret',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin'
+  };
+}
+async function createSession(env, employeeId) {
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+  await env.DB.prepare('INSERT INTO sessions (id, employee_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(makeId(), employeeId, await sha256(token), expiresAt).run();
+  return { token, expires_at: expiresAt };
+}
+async function getUser(request, env) {
+  const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return null;
+  const tokenHash = await sha256(token);
+  return env.DB.prepare(`SELECT e.id, e.full_name, e.email, e.username, e.role, e.active,
+      s.id AS session_id
+    FROM sessions s JOIN employees e ON e.id = s.employee_id
+    WHERE s.token_hash = ? AND s.expires_at > ? AND e.active = 1`)
+    .bind(tokenHash, new Date().toISOString()).first();
+}
+async function handle(request, env) {
+  if (!env.DB) return fail('D1 binding DB is missing. Bind the existing mobile-manager-db database as DB.', 500);
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const method = request.method;
+
+  // Public health check — deliberately before authentication.
+  if (method === 'GET' && (path === '/' || path === '/health')) {
+    return json({ ok: true, service: 'Mobile Manager API', database: 'connected' });
+  }
+
+  // One-time initial administrator setup. Requires the new SETUP_SECRET.
+  if (method === 'POST' && path === '/auth/setup-admin') {
+    if (!env.SETUP_SECRET) return fail('SETUP_SECRET is not configured in Worker secrets.', 503);
+    if (request.headers.get('X-Setup-Secret') !== env.SETUP_SECRET) return fail('Invalid setup secret.', 403);
+    const existing = await env.DB.prepare("SELECT COUNT(*) AS total FROM employees WHERE role = 'admin'").first();
+    if (Number(existing?.total || 0) > 0) return fail('An administrator already exists. Initial setup is closed.', 409);
+    const data = await readBody(request);
+    if (!data || !validText(data.full_name, 120) || !validText(data.email, 254) || !validText(data.username, 60) || typeof data.password !== 'string' || data.password.length < 12) {
+      return fail('Provide full_name, email, username and a password of at least 12 characters.');
+    }
+    const employeeId = makeId();
+    try {
+      const passwordHash = await hashPassword(data.password);
+      await env.DB.prepare("INSERT INTO employees (id, full_name, email, username, password_hash, role, active) VALUES (?, ?, ?, ?, ?, 'admin', 1)")
+        .bind(employeeId, data.full_name.trim(), data.email.trim().toLowerCase(), data.username.trim().toLowerCase(), passwordHash).run();
+      return json({ ok: true, message: 'Administrator created. You can now sign in.' }, 201);
+    } catch (error) {
+      console.error('Administrator creation failed:', error?.stack || error?.message || String(error));
+      return fail('Administrator creation failed. Check the Worker logs for the database error.', 500);
+    }
+  }
+
+  if (method === 'POST' && path === '/auth/login') {
+    const data = await readBody(request);
+    if (!data || !validText(data.username, 254) || typeof data.password !== 'string') return fail('Enter your username/email and password.');
+    const login = data.username.trim();
+    const employee = await env.DB.prepare('SELECT * FROM employees WHERE (lower(username) = lower(?) OR lower(email) = lower(?)) AND active = 1')
+      .bind(login, login).first();
+    if (!employee || !(await verifyPassword(data.password, employee.password_hash))) return fail('Incorrect sign-in details.', 401);
+    const session = await createSession(env, employee.id);
+    return json({ ok: true, token: session.token, expires_at: session.expires_at, user: {
+      id: employee.id, full_name: employee.full_name, email: employee.email,
+      username: employee.username, role: employee.role,
+      display_role: isAdmin(employee) ? 'Mobile Manager' : 'Mobile Tech'
+    }});
+  }
+
+  const user = await getUser(request, env);
+  if (method === 'GET' && path === '/auth/me') {
+    if (!user) return fail('Sign in required.', 401);
+    return json({ user: { id: user.id, full_name: user.full_name, email: user.email, username: user.username,
+      role: user.role, display_role: isAdmin(user) ? 'Mobile Manager' : 'Mobile Tech' } });
+  }
+  if (!user) return fail('Sign in required.', 401);
+
+  if (method === 'POST' && path === '/auth/logout') {
+    await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(user.session_id).run();
+    return json({ ok: true });
+  }
+
+  // Employee administration. Employees cannot create, edit or deactivate staff.
+  if (path === '/employees' && method === 'GET') {
+    if (!isAdmin(user)) return fail('Administrator access required.', 403);
+    const rows = await env.DB.prepare('SELECT id, full_name, email, username, role, active, created_at FROM employees ORDER BY full_name').all();
+    return json({ employees: rows.results || [] });
+  }
+  if (path === '/employees' && method === 'POST') {
+    if (!isAdmin(user)) return fail('Administrator access required.', 403);
+    const data = await readBody(request);
+    if (!data || !validText(data.full_name, 120) || !validText(data.email, 254) || !validText(data.username, 60) || typeof data.temporary_password !== 'string' || data.temporary_password.length < 12) {
+      return fail('Provide full_name, email, username and temporary_password (at least 12 characters).');
+    }
+    const employeeId = makeId();
+    try {
+      const passwordHash = await hashPassword(data.temporary_password);
+      await env.DB.prepare("INSERT INTO employees (id, full_name, email, username, password_hash, role, active) VALUES (?, ?, ?, ?, ?, 'employee', 1)")
+        .bind(employeeId, data.full_name.trim(), data.email.trim().toLowerCase(), data.username.trim().toLowerCase(), passwordHash).run();
+      return json({ ok: true, employee: { id: employeeId, full_name: data.full_name.trim(), email: data.email.trim().toLowerCase(), username: data.username.trim().toLowerCase(), role: 'employee', active: 1 } }, 201);
+    } catch {
+      return fail('Email or username is already in use.', 409);
+    }
+  }
+  const employeeMatch = path.match(/^\/employees\/([\w-]+)$/);
+  if (employeeMatch && method === 'PATCH') {
+    if (!isAdmin(user)) return fail('Administrator access required.', 403);
+    const data = await readBody(request);
+    if (!data || typeof data.active !== 'boolean') return fail('Provide active as true or false.');
+    await env.DB.prepare("UPDATE employees SET active = ? WHERE id = ? AND role = 'employee'").bind(data.active ? 1 : 0, employeeMatch[1]).run();
+    if (!data.active) await env.DB.prepare('DELETE FROM sessions WHERE employee_id = ?').bind(employeeMatch[1]).run();
+    return json({ ok: true });
+  }
+
+  // Jobs: only administrators may create, change or delete. Employees can only view their allocations.
+  if (path === '/jobs' && method === 'GET') {
+    const query = isAdmin(user)
+      ? 'SELECT j.*, e.full_name AS employee_name FROM jobs j LEFT JOIN employees e ON e.id = j.assigned_employee_id ORDER BY j.scheduled_date, j.scheduled_time'
+      : 'SELECT j.*, e.full_name AS employee_name FROM jobs j LEFT JOIN employees e ON e.id = j.assigned_employee_id WHERE j.assigned_employee_id = ? ORDER BY j.scheduled_date, j.scheduled_time';
+    const result = isAdmin(user) ? await env.DB.prepare(query).all() : await env.DB.prepare(query).bind(user.id).all();
+    return json({ jobs: result.results || [] });
+  }
+  if (path === '/jobs' && method === 'POST') {
+    if (!isAdmin(user)) return fail('Only Mobile Manager can create and allocate jobs.', 403);
+    const data = await readBody(request);
+    if (!data || !validText(data.title, 250) || !validText(data.scheduled_date, 30) || !validText(data.assigned_employee_id, 80)) {
+      return fail('Provide title, scheduled_date and assigned_employee_id.');
+    }
+    const employee = await env.DB.prepare("SELECT id FROM employees WHERE id = ? AND role = 'employee' AND active = 1").bind(data.assigned_employee_id).first();
+    if (!employee) return fail('Choose an active Mobile Tech.', 400);
+    const jobId = makeId();
+    await env.DB.prepare(`INSERT INTO jobs (id, title, company_name, site_location, scheduled_date, scheduled_time, assigned_employee_id, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'allocated')`)
+      .bind(jobId, data.title.trim(), String(data.company_name || ''), String(data.site_location || ''), data.scheduled_date,
+        String(data.scheduled_time || ''), employee.id).run();
+    return json({ ok: true, id: jobId, status: 'allocated' }, 201);
+  }
+  const jobMatch = path.match(/^\/jobs\/([\w-]+)$/);
+  if (jobMatch && (method === 'PATCH' || method === 'DELETE')) {
+    if (!isAdmin(user)) return fail('Only Mobile Manager can edit or delete jobs.', 403);
+    const oldJob = await env.DB.prepare('SELECT * FROM jobs WHERE id = ?').bind(jobMatch[1]).first();
+    if (!oldJob) return fail('Job not found.', 404);
+    if (method === 'DELETE') {
+      const sheets = await env.DB.prepare('SELECT COUNT(*) AS total FROM job_sheets WHERE job_id = ?').bind(jobMatch[1]).first();
+      if (Number(sheets?.total || 0) > 0) return fail('This job has submitted job sheets and cannot be deleted. You can change its status instead.', 409);
+      await env.DB.prepare('DELETE FROM jobs WHERE id = ?').bind(jobMatch[1]).run();
+      return json({ ok: true });
+    }
+    const data = await readBody(request);
+    if (!data) return fail('Invalid job details.');
+    const assignedId = data.assigned_employee_id ?? oldJob.assigned_employee_id;
+    if (assignedId) {
+      const employee = await env.DB.prepare("SELECT id FROM employees WHERE id = ? AND role = 'employee' AND active = 1").bind(assignedId).first();
+      if (!employee) return fail('Choose an active Mobile Tech.', 400);
+    }
+    await env.DB.prepare(`UPDATE jobs SET title = ?, company_name = ?, site_location = ?, scheduled_date = ?, scheduled_time = ?,
+      assigned_employee_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .bind(data.title ?? oldJob.title, data.company_name ?? oldJob.company_name, data.site_location ?? oldJob.site_location,
+        data.scheduled_date ?? oldJob.scheduled_date, data.scheduled_time ?? oldJob.scheduled_time, assignedId,
+        data.status ?? oldJob.status, jobMatch[1]).run();
+    return json({ ok: true });
+  }
+
+  // Job sheets: an employee can submit only against a job assigned to them.
+  if (path === '/job-sheets' && method === 'GET') {
+    const query = isAdmin(user)
+      ? `SELECT s.*, j.title, j.company_name, j.site_location, e.full_name AS employee_name
+         FROM job_sheets s JOIN jobs j ON j.id = s.job_id JOIN employees e ON e.id = s.employee_id ORDER BY s.created_at DESC`
+      : `SELECT s.*, j.title, j.company_name, j.site_location, e.full_name AS employee_name
+         FROM job_sheets s JOIN jobs j ON j.id = s.job_id JOIN employees e ON e.id = s.employee_id
+         WHERE s.employee_id = ? ORDER BY s.created_at DESC`;
+    const result = isAdmin(user) ? await env.DB.prepare(query).all() : await env.DB.prepare(query).bind(user.id).all();
+    return json({ job_sheets: result.results || [] });
+  }
+  if (path === '/job-sheets' && method === 'POST') {
+    const data = await readBody(request);
+    if (!data || !validText(data.job_id, 80) || !data.form_data || typeof data.form_data !== 'object' || Array.isArray(data.form_data)) {
+      return fail('Provide job_id and form_data as an object.');
+    }
+    const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ?').bind(data.job_id).first();
+    if (!job) return fail('Job not found.', 404);
+    if (!isAdmin(user) && job.assigned_employee_id !== user.id) return fail('This job is not allocated to your account.', 403);
+    const sheetId = makeId();
+    await env.DB.prepare("INSERT INTO job_sheets (id, job_id, employee_id, form_data, status, other_info, submitted_at) VALUES (?, ?, ?, ?, 'submitted', ?, CURRENT_TIMESTAMP)")
+      .bind(sheetId, job.id, user.id, JSON.stringify(data.form_data), String(data.other_info || '')).run();
+    return json({ ok: true, id: sheetId, status: 'submitted' }, 201);
+  }
+  // Permanent job-sheet deletion: administrator only, and only after approval.
+  // Photographs are stored inside form_data on this row, so deleting the row removes them too.
+  const deleteSheetMatch = path.match(/^\/job-sheets\/([\w-]+)$/);
+  if (deleteSheetMatch && method === 'DELETE') {
+    if (!isAdmin(user)) return fail('Only Mobile Manager can delete job sheets.', 403);
+    const sheet = await env.DB.prepare('SELECT id, status FROM job_sheets WHERE id = ?').bind(deleteSheetMatch[1]).first();
+    if (!sheet) return fail('Job sheet not found.', 404);
+    if (sheet.status !== 'approved') return fail('Only approved job sheets can be permanently deleted.', 409);
+    const result = await env.DB.prepare("DELETE FROM job_sheets WHERE id = ? AND status = 'approved'").bind(deleteSheetMatch[1]).run();
+    if (!result.meta?.changes) return fail('Job sheet was not deleted. Refresh the list and try again.', 409);
+    return json({ ok: true, deleted: true, id: deleteSheetMatch[1] });
+  }
+
+  const reviewMatch = path.match(/^\/job-sheets\/([\w-]+)\/review$/);
+  if (reviewMatch && method === 'PATCH') {
+    if (!isAdmin(user)) return fail('Only Mobile Manager can review job sheets.', 403);
+    const data = await readBody(request);
+    if (!data || !['approved', 'rejected'].includes(data.status)) return fail('Status must be approved or rejected.');
+    const result = await env.DB.prepare("UPDATE job_sheets SET status = ?, reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ? WHERE id = ? AND status = 'submitted'")
+      .bind(data.status, user.id, reviewMatch[1]).run();
+    if (!result.meta?.changes) return fail('Submitted job sheet not found or already reviewed.', 404);
+    return json({ ok: true });
+  }
+
+  // Document records can be listed by signed-in users; uploads/storage are a later R2 integration.
+  if (path === '/company-documents' && method === 'GET') {
+    const rows = await env.DB.prepare('SELECT id, title, file_key, uploaded_by, created_at FROM company_documents ORDER BY created_at DESC').all();
+    return json({ company_documents: rows.results || [] });
+  }
+
+  return fail('Endpoint not found.', 404);
+}
+export default {
+  async fetch(request, env) {
+    const headers = corsHeaders(request, env);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    if (headers['Access-Control-Allow-Origin'] === 'null') return fail('This website origin is not allowed. Add it to ALLOWED_ORIGINS.', 403);
+    try {
+      const response = await handle(request, env);
+      const merged = new Headers(response.headers);
+      for (const [key, value] of Object.entries(headers)) merged.set(key, value);
+      return new Response(response.body, { status: response.status, headers: merged });
+    } catch (error) {
+      // Detailed errors stay in Worker logs, not in public responses.
+      console.error('Mobile Manager API error:', error);
+      return json({ error: 'Server error. Check the Worker logs.' }, 500, headers);
+    }
+  }
+};
